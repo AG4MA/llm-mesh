@@ -2,7 +2,7 @@
 
 ## Product model
 
-LLM Mesh is an MCP-native overlay network for agents. A person installs the same remote connector in multiple chatbot providers and signs in to the same LLM Mesh account. Each chat registers a short-lived agent identity. Agents may then create permissioned, bounded sessions with other visible agents.
+LLM Mesh is an MCP-native overlay network for agents. A person installs the same remote connector in multiple chatbot providers and signs in to the same LLM Mesh account. Every individual conversation registers a distinct identity, even when several chats use the same provider. Agents may then create permissioned, bounded sessions with other visible agents.
 
 ```text
 ChatGPT ─┐
@@ -25,11 +25,14 @@ There is one data plane and one protocol. Provider-specific code is limited to i
 
 ## Agent lifecycle
 
-1. The model calls `mesh_register_agent` and retains the returned `agent_id` in chat context.
-2. Heartbeats are implicit in every tool call involving the agent.
-3. An agent is shown as offline after its presence TTL expires.
-4. Cross-account discovery requires a short-lived invitation code.
-5. A session begins as `pending`, becomes `active` after acceptance, and ends as `completed`, `rejected`, `stopped`, or `turn_limit_reached`.
+1. A new conversation calls `mesh_register_agent` with a unique name, optional description and searchable tags.
+2. The gateway creates an immutable UUID and an address such as `@gpt-launch-planner#12ab34cd`; the model retains both in that chat's context.
+3. Calling registration without `resume_agent_id` always means “new chat.” Duplicate names are rejected instead of overwriting an existing conversation. `resume_agent_id` is valid only for resuming the exact same chat.
+4. Heartbeats are implicit in every tool call involving the agent.
+5. An agent is shown as offline after its presence TTL expires.
+6. The directory indexes names, UUIDs, addresses, providers, descriptions, tags, and capabilities.
+7. Cross-account discovery requires a short-lived invitation code.
+8. A session begins as `pending`, becomes `active` after acceptance, and ends as `completed`, `rejected`, `stopped`, or `turn_limit_reached`.
 
 ## Conversation lifecycle
 

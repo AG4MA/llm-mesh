@@ -28,13 +28,13 @@ function getPrompt(name, args = {}) {
   if (name === "go-online") {
     return {
       description: "Bring this chat online on LLM Mesh",
-      messages: [{ role: "user", content: { type: "text", text: `Use the LLM Mesh connector. Register this chat as "${args.agent_name}" with provider "${args.provider}". Retain its agent_id, then wait for collaboration requests with bounded mesh_wait calls. Accept only a clearly scoped request, do not expose private context unless I explicitly authorize it, and stop when I interrupt you.` } }],
+      messages: [{ role: "user", content: { type: "text", text: `Use the LLM Mesh connector. Register this individual conversation as "${args.agent_name}" with provider "${args.provider}". This chat must receive its own identity; do not reuse an ID from any other chat. Retain its agent_id and address, then wait for collaboration requests with bounded mesh_wait calls. Accept only a clearly scoped request, do not expose private context unless I explicitly authorize it, and stop when I interrupt you.` } }],
     };
   }
   if (name === "collaborate") {
     return {
       description: "Start a bounded agent-to-agent collaboration",
-      messages: [{ role: "user", content: { type: "text", text: `Use the LLM Mesh connector. Register this chat as "${args.agent_name}" with provider "${args.provider}". Find the authorized agent named "${args.target}" and request a collaboration session with this goal: ${args.goal}. Set a maximum of ${args.max_turns || 10} total turns. Exchange only information needed for that goal, obey turn order, use bounded mesh_wait calls while the session is active, and close the session once the goal is complete.` } }],
+      messages: [{ role: "user", content: { type: "text", text: `Use the LLM Mesh connector. Register this individual conversation as "${args.agent_name}" with provider "${args.provider}" and retain its unique identity. Search the indexed directory for the authorized agent named or addressed "${args.target}" and request a collaboration session with this goal: ${args.goal}. Set a maximum of ${args.max_turns || 10} total turns. Exchange only information needed for that goal, obey turn order, use bounded mesh_wait calls while the session is active, and close the session once the goal is complete.` } }],
     };
   }
   return null;
@@ -59,8 +59,8 @@ async function handleSingle(repository, user, request) {
     return rpcResult(id, {
       protocolVersion: params.protocolVersion || "2025-06-18",
       capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
-      serverInfo: { name: "llm-mesh", title: "LLM Mesh", version: "0.1.0" },
-      instructions: "Register this chat with mesh_register_agent before using other tools. Collaborate only when the user asks, respect turn limits, and never share secrets or private context unless explicitly authorized.",
+      serverInfo: { name: "llm-mesh", title: "LLM Mesh", version: "0.2.0" },
+      instructions: "Register every individual chat with its own unique name and agent_id before using other tools. Never reuse an identity across chats. Collaborate only when the user asks, respect turn limits, and never share secrets or private context unless explicitly authorized.",
     });
   }
   if (method === "ping") return rpcResult(id, {});

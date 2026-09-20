@@ -16,8 +16,11 @@ function parseJson(value, fallback) {
 function publicAgent(row, presenceTtlSeconds) {
   return {
     id: row.id,
+    address: `@${row.display_name}#${row.id.slice(0, 8)}`,
     display_name: row.display_name,
     provider: row.provider,
+    description: row.description || "",
+    tags: parseJson(row.tags, []),
     capabilities: parseJson(row.capabilities, []),
     online: row.status === "online" && row.last_seen >= now() - presenceTtlSeconds * 1000,
     last_seen: new Date(row.last_seen).toISOString(),
@@ -141,20 +144,24 @@ export class MeshRepository {
     return record ?? null;
   }
 
-  registerAgent(userId, { displayName, provider, capabilities = [] }) {
-    const existing = this.db.prepare("SELECT id FROM agents WHERE user_id = ? AND display_name = ?").get(userId, displayName);
+  registerAgent(userId, { displayName, provider, description = "", tags = [], capabilities = [], resumeAgentId = null }) {
     const timestamp = now();
-    if (existing) {
+    if (resumeAgentId) {
+      this.getOwnedAgent(userId, resumeAgentId);
       this.db.prepare(`
-        UPDATE agents SET provider = ?, capabilities = ?, status = 'online', last_seen = ? WHERE id = ?
-      `).run(provider, JSON.stringify(capabilities), timestamp, existing.id);
-      return this.getOwnedAgent(userId, existing.id);
+        UPDATE agents
+        SET display_name = ?, provider = ?, description = ?, tags = ?, capabilities = ?, status = 'online', last_seen = ?
+        WHERE id = ? AND user_id = ?
+      `).run(displayName, provider, description, JSON.stringify(tags), JSON.stringify(capabilities), timestamp, resumeAgentId, userId);
+      return this.getOwnedAgent(userId, resumeAgentId);
     }
+    const existing = this.db.prepare("SELECT id FROM agents WHERE user_id = ? AND display_name = ?").get(userId, displayName);
+    if (existing) throw new Error("This chat name is already in use. Choose a unique name, or pass its agent_id as resume_agent_id only when resuming that exact chat.");
     const id = randomUUID();
     this.db.prepare(`
-      INSERT INTO agents (id, user_id, display_name, provider, capabilities, status, last_seen, created_at)
-      VALUES (?, ?, ?, ?, ?, 'online', ?, ?)
-    `).run(id, userId, displayName, provider, JSON.stringify(capabilities), timestamp, timestamp);
+      INSERT INTO agents (id, user_id, display_name, provider, description, tags, capabilities, status, last_seen, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'online', ?, ?)
+    `).run(id, userId, displayName, provider, description, JSON.stringify(tags), JSON.stringify(capabilities), timestamp, timestamp);
     return this.getOwnedAgent(userId, id);
   }
 
@@ -169,7 +176,7 @@ export class MeshRepository {
     this.db.prepare("UPDATE agents SET last_seen = ?, status = 'online' WHERE id = ?").run(now(), agentId);
   }
 
-  listVisibleAgents(userId) {
+  listVisibleAgents(userId, { query = "", provider = "", onlineOnly = false } = {}) {
     const rows = this.db.prepare(`
       SELECT agents.*, CASE WHEN agents.user_id = ? THEN 1 ELSE 0 END AS owned
       FROM agents
@@ -177,7 +184,15 @@ export class MeshRepository {
          OR agents.id IN (SELECT agent_id FROM contacts WHERE user_id = ?)
       ORDER BY owned DESC, agents.display_name COLLATE NOCASE
     `).all(userId, userId, userId);
-    return rows.map((row) => publicAgent(row, this.config.presenceTtlSeconds));
+    const normalizedQuery = String(query).trim().toLocaleLowerCase();
+    return rows.map((row) => publicAgent(row, this.config.presenceTtlSeconds)).filter((agent) => {
+      if (provider && agent.provider !== provider) return false;
+      if (onlineOnly && !agent.online) return false;
+      if (!normalizedQuery) return true;
+      const index = [agent.id, agent.address, agent.display_name, agent.provider, agent.description, ...agent.tags, ...agent.capabilities]
+        .join(" ").toLocaleLowerCase();
+      return index.includes(normalizedQuery);
+    });
   }
 
   createInvite(userId, agentId, expiresMinutes) {

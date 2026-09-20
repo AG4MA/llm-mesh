@@ -75,3 +75,46 @@ test("an invitation exposes only the selected remote agents", () => {
     database.close();
   }
 });
+
+test("every chat gets a distinct identity and the directory is searchable", () => {
+  const { database, repository } = setup();
+  try {
+    const user = repository.createUser("directory@example.com", "correct horse battery staple");
+    const checkoutChat = repository.registerAgent(user.id, {
+      displayName: "gpt-checkout",
+      provider: "gpt",
+      description: "Investigates payment and session failures",
+      tags: ["checkout", "payments"],
+      capabilities: ["backend-debugging"],
+    });
+    const researchChat = repository.registerAgent(user.id, {
+      displayName: "gemini-research",
+      provider: "gemini",
+      description: "Finds supporting documentation",
+      tags: ["research"],
+    });
+
+    assert.notEqual(checkoutChat.id, researchChat.id);
+    assert.match(checkoutChat.address, /^@gpt-checkout#[0-9a-f]{8}$/);
+    assert.throws(() => repository.registerAgent(user.id, {
+      displayName: "gpt-checkout",
+      provider: "gpt",
+    }), /already in use/);
+
+    const searchByTag = repository.listVisibleAgents(user.id, { query: "payments" });
+    assert.deepEqual(searchByTag.map((agent) => agent.id), [checkoutChat.id]);
+    const searchByProvider = repository.listVisibleAgents(user.id, { provider: "gemini" });
+    assert.deepEqual(searchByProvider.map((agent) => agent.id), [researchChat.id]);
+
+    const resumed = repository.registerAgent(user.id, {
+      displayName: "gpt-checkout",
+      provider: "gpt",
+      description: "Updated exact conversation",
+      resumeAgentId: checkoutChat.id,
+    });
+    assert.equal(resumed.id, checkoutChat.id);
+    assert.equal(resumed.description, "Updated exact conversation");
+  } finally {
+    database.close();
+  }
+});

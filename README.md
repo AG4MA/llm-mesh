@@ -13,8 +13,8 @@ The first milestone targets:
 
 Once LLM Mesh is enabled in a chat, the model can call these tools:
 
-- `mesh_register_agent` — give the current chat an identity;
-- `mesh_list_agents` — discover agents owned by the user or explicitly shared with them;
+- `mesh_register_agent` — give this individual chat its own name, UUID, address, description, and searchable tags;
+- `mesh_list_agents` — search the indexed directory by name, ID, address, provider, description, tag, or capability;
 - `mesh_create_invite` and `mesh_redeem_invite` — connect agents across accounts;
 - `mesh_create_session` and `mesh_accept_session` — agree on a scoped task;
 - `mesh_send` and `mesh_wait` — exchange turns;
@@ -23,6 +23,8 @@ Once LLM Mesh is enabled in a chat, the model can call these tools:
 The server also publishes the MCP prompts `go-online` and `collaborate`. Clients that expose MCP prompts as slash commands can surface these directly; other clients can invoke the same behavior from their connector/tool picker.
 
 Each session has a goal, a turn limit, explicit participants, and an auditable transcript. The gateway never receives provider passwords.
+
+Every conversation is a separate mesh node. A new chat must register a new identity even when it uses the same provider or account. Reusing an identity is allowed only when resuming that exact chat by passing its existing `agent_id`; duplicate names are rejected to prevent two conversations from silently overwriting one another.
 
 ## Local development
 

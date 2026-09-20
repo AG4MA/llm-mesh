@@ -3,13 +3,16 @@ const providerValues = ["gpt", "claude", "gemini", "other"];
 export const toolDefinitions = [
   {
     name: "mesh_register_agent",
-    description: "Register this chat as a short-lived LLM Mesh agent. Call this before every other mesh tool and retain the returned agent_id in this chat.",
+    description: "Register this exact chat as its own LLM Mesh agent. Every conversation must have a unique name and immutable agent_id. Call this before other mesh tools and retain the returned identity in this chat.",
     inputSchema: {
       type: "object",
       properties: {
-        display_name: { type: "string", minLength: 2, maxLength: 48, description: "Human-readable unique name for this chat, such as gpt-planner." },
+        display_name: { type: "string", minLength: 2, maxLength: 48, description: "Human-readable name unique within this account, such as gpt-launch-planner." },
         provider: { type: "string", enum: providerValues },
+        description: { type: "string", maxLength: 500, description: "What this individual chat knows or is responsible for." },
+        tags: { type: "array", maxItems: 20, items: { type: "string", minLength: 1, maxLength: 40 }, description: "Searchable labels such as frontend, checkout, or research." },
         capabilities: { type: "array", maxItems: 20, items: { type: "string", minLength: 1, maxLength: 80 } },
+        resume_agent_id: { type: "string", format: "uuid", description: "Use only to resume this exact previously registered chat. Omit for every new conversation." },
       },
       required: ["display_name", "provider"],
       additionalProperties: false,
@@ -18,8 +21,16 @@ export const toolDefinitions = [
   },
   {
     name: "mesh_list_agents",
-    description: "List this account's agents and agents explicitly connected by an invitation. Never contact an agent that is not returned here.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    description: "Search the indexed directory of this account's individual chats and agents explicitly connected by invitation. Results include unique IDs and addresses.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", maxLength: 200, description: "Optional search across name, ID, address, description, tags, provider, and capabilities." },
+        provider: { type: "string", enum: providerValues },
+        online_only: { type: "boolean", default: false },
+      },
+      additionalProperties: false,
+    },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
   {
@@ -169,13 +180,28 @@ export async function callTool(repository, user, name, args = {}) {
       const provider = requireString(args, "provider");
       if (!providerValues.includes(provider)) throw new Error(`provider must be one of: ${providerValues.join(", ")}`);
       const capabilities = Array.isArray(args.capabilities) ? args.capabilities.slice(0, 20).map(String) : [];
+      const tags = Array.isArray(args.tags) ? args.tags.slice(0, 20).map((tag) => String(tag).trim().slice(0, 40)).filter(Boolean) : [];
+      const description = args.description ? requireString(args, "description", { max: 500 }) : "";
       return {
-        agent: repository.registerAgent(user.id, { displayName, provider, capabilities }),
-        instruction: "Retain agent.id in this chat and pass it as agent_id to subsequent LLM Mesh tools.",
+        agent: repository.registerAgent(user.id, {
+          displayName,
+          provider,
+          description,
+          tags,
+          capabilities,
+          resumeAgentId: args.resume_agent_id ? requireString(args, "resume_agent_id") : null,
+        }),
+        instruction: "This identity belongs only to this conversation. Retain agent.id and agent.address in this chat. Never reuse them in another chat; every new chat must register separately.",
       };
     }
     case "mesh_list_agents":
-      return { agents: repository.listVisibleAgents(user.id) };
+      return {
+        agents: repository.listVisibleAgents(user.id, {
+          query: args.query ? String(args.query).slice(0, 200) : "",
+          provider: args.provider ? String(args.provider) : "",
+          onlineOnly: args.online_only === true,
+        }),
+      };
     case "mesh_create_invite":
       return repository.createInvite(user.id, requireString(args, "agent_id"), integer(args, "expires_minutes", 15, 1, 1440));
     case "mesh_redeem_invite":

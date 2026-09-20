@@ -31,7 +31,7 @@ export function createApplication(overrides = {}) {
     try {
       if (request.method === "GET" && url.pathname === "/") return sendHtml(response, 200, htmlHome(config));
       if (request.method === "GET" && url.pathname === "/health") {
-        return sendJson(response, 200, { status: "ok", service: "llm-mesh", version: "0.1.0" });
+        return sendJson(response, 200, { status: "ok", service: "llm-mesh", version: "0.2.0" });
       }
       if (request.method === "GET" && ["/.well-known/oauth-authorization-server", "/.well-known/openid-configuration"].includes(url.pathname)) {
         return sendJson(response, 200, oauth.metadata());

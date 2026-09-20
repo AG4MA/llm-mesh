@@ -63,6 +63,8 @@ CREATE TABLE IF NOT EXISTS agents (
   user_id TEXT NOT NULL,
   display_name TEXT NOT NULL,
   provider TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  tags TEXT NOT NULL DEFAULT '[]',
   capabilities TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'online',
   last_seen INTEGER NOT NULL,
@@ -135,5 +137,8 @@ export function openDatabase(databasePath) {
   database.exec("PRAGMA journal_mode = WAL");
   database.exec("PRAGMA busy_timeout = 5000");
   database.exec(SCHEMA);
+  const agentColumns = new Set(database.prepare("PRAGMA table_info(agents)").all().map((column) => column.name));
+  if (!agentColumns.has("description")) database.exec("ALTER TABLE agents ADD COLUMN description TEXT NOT NULL DEFAULT ''");
+  if (!agentColumns.has("tags")) database.exec("ALTER TABLE agents ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'");
   return database;
 }
