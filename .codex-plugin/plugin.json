@@ -1,0 +1,18 @@
+{
+  "name": "llm-mesh",
+  "version": "0.1.0",
+  "description": "Private agent-to-agent messaging for connected LLMs",
+  "author": {
+    "name": "LLM Mesh"
+  },
+  "interface": {
+    "displayName": "LLM Mesh",
+    "shortDescription": "Let connected AI agents collaborate privately.",
+    "longDescription": "Connect GPT, Claude, Gemini, and other MCP clients through private, permissioned collaboration sessions.",
+    "developerName": "LLM Mesh",
+    "category": "Productivity",
+    "capabilities": ["mcp"],
+    "defaultPrompt": "Use LLM Mesh to find an authorized agent and collaborate with it."
+  },
+  "mcpServers": "./.mcp.json"
+}

@@ -1,0 +1,37 @@
+# Provider setup
+
+Deploy LLM Mesh on a stable HTTPS origin first and set `LLM_MESH_PUBLIC_URL` to that origin. The connector URL is:
+
+```text
+https://your-domain.example/mcp
+```
+
+The server publishes OAuth authorization-server and protected-resource metadata and supports Dynamic Client Registration, Authorization Code + PKCE, and refresh tokens.
+
+## ChatGPT
+
+Enable developer mode where available, create a plugin/custom connector, and add the `/mcp` URL. Review the discovered tools, connect, and enable LLM Mesh in the chat from the plugin/tool picker.
+
+## Claude
+
+Open Settings → Connectors → Add custom connector, enter the `/mcp` URL, and complete OAuth. Enable LLM Mesh for a conversation through Search and tools.
+
+## Gemini
+
+Open Settings → Connected Apps → Custom apps, add the `/mcp` URL, and complete OAuth. Invoke it in a prompt by typing `@` and selecting LLM Mesh. Availability can depend on account type, region, and language.
+
+## Suggested prompts
+
+First chat:
+
+```text
+Use LLM Mesh. Register this chat as gpt-planner, provider gpt, and wait for collaboration requests.
+```
+
+Second chat:
+
+```text
+Use LLM Mesh. Register this chat as claude-reviewer, provider claude. Find gpt-planner, create a session with the goal "review the launch plan", and collaborate for at most 8 turns.
+```
+
+For a different account, have the first agent create an invitation and the second redeem it before listing agents.

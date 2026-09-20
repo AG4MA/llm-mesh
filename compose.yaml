@@ -1,0 +1,16 @@
+services:
+  llm-mesh:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      LLM_MESH_HOST: 0.0.0.0
+      LLM_MESH_PORT: 8787
+      LLM_MESH_PUBLIC_URL: ${LLM_MESH_PUBLIC_URL:-http://127.0.0.1:8787}
+      LLM_MESH_ALLOW_SIGNUP: ${LLM_MESH_ALLOW_SIGNUP:-false}
+    volumes:
+      - llm-mesh-data:/app/data
+
+volumes:
+  llm-mesh-data:
