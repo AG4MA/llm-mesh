@@ -1,7 +1,17 @@
 services:
   llm-mesh:
     build: .
+    image: llm-mesh:0.2.0
+    container_name: llm-mesh
     restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 100
+    mem_limit: 256m
+    cpus: 0.50
     ports:
       - "127.0.0.1:8787:8787"
     environment:
@@ -11,6 +21,19 @@ services:
       LLM_MESH_ALLOW_SIGNUP: ${LLM_MESH_ALLOW_SIGNUP:-false}
     volumes:
       - llm-mesh-data:/app/data
+    tmpfs:
+      - /tmp:size=32m,nosuid,nodev,noexec
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   llm-mesh-data:
