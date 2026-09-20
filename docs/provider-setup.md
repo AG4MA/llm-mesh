@@ -14,6 +14,8 @@ Before a domain is assigned, run the container only on loopback with signups dis
 
 On a storage-constrained Linux host, the repository also includes `deploy/llm-mesh.service`. It runs the dependency-free gateway as the unprivileged `llm-mesh` user, binds only to loopback, writes only below `/var/lib/llm-mesh`, and applies systemd process, filesystem, device, capability, memory, and task restrictions. Install the environment file at `/etc/llm-mesh/llm-mesh.env` with mode `0600` and keep signups disabled until HTTPS is configured.
 
+For a first installation from a trusted release archive, run `deploy/install-host.sh /path/to/release.tar` as root. The installer refuses to overwrite an existing deployment, rejects unsafe archive paths, checks free space, validates the unit, runs the complete test suite on the host, and requires a successful loopback health check.
+
 ## ChatGPT
 
 Enable developer mode where available, create a plugin/custom connector, and add the `/mcp` URL. Review the discovered tools, connect, and enable LLM Mesh in the chat from the plugin/tool picker.
