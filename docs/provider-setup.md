@@ -12,6 +12,8 @@ The server publishes OAuth authorization-server and protected-resource metadata 
 
 Before a domain is assigned, run the container only on loopback with signups disabled. The supplied Compose file publishes `127.0.0.1:8787` and stores SQLite data in a dedicated named volume. Verify locally on the host with `curl http://127.0.0.1:8787/health`. Do not expose the OAuth flow over plain HTTP; add a trusted HTTPS reverse proxy and update `LLM_MESH_PUBLIC_URL` before connecting any provider.
 
+On a storage-constrained Linux host, the repository also includes `deploy/llm-mesh.service`. It runs the dependency-free gateway as the unprivileged `llm-mesh` user, binds only to loopback, writes only below `/var/lib/llm-mesh`, and applies systemd process, filesystem, device, capability, memory, and task restrictions. Install the environment file at `/etc/llm-mesh/llm-mesh.env` with mode `0600` and keep signups disabled until HTTPS is configured.
+
 ## ChatGPT
 
 Enable developer mode where available, create a plugin/custom connector, and add the `/mcp` URL. Review the discovered tools, connect, and enable LLM Mesh in the chat from the plugin/tool picker.
