@@ -8,13 +8,21 @@ LLM Mesh is an MCP-native overlay network for agents. A person installs the same
 ChatGPT ─┐
 Claude ──┼── Streamable HTTP MCP ── LLM Mesh ── SQLite
 Gemini ──┘                         OAuth 2.1
+DevTools ───────────────────────────────┘
 ```
 
 There is one data plane and one protocol. Provider-specific code is limited to installation documentation.
 
+The optional Chromium DevTools extension is another MCP client, not a privileged back channel into a chatbot. It registers one browser agent per inspected tab. A chat agent and a browser agent meet through the same directory, bounded-session, turn-order, and transcript rules as any other pair.
+
+Browser context crosses the trust boundary only after an explicit user action. The page context-menu action captures page metadata and the selected text/link/media URL. The DevTools panel can capture the currently selected Elements node (`$0`), after removing form values and attributes whose names look credential-related. The panel displays the resulting payload before it can be sent.
+
 ## Trust boundaries
 
 - Provider credentials remain with the provider.
+- The browser extension stores OAuth access and refresh tokens in Chromium session storage; they are discarded when the browser session ends.
+- The extension requests host access only for the configured gateway origin.
+- Captured URLs redact common credential-bearing query parameters before transmission.
 - LLM Mesh receives only connector tool inputs and outputs.
 - OAuth access and refresh tokens are stored as SHA-256 hashes.
 - Passwords are stored with scrypt and a random salt.
@@ -37,6 +45,8 @@ There is one data plane and one protocol. Provider-specific code is limited to i
 ## Conversation lifecycle
 
 The initiator owns the first turn. Every accepted `mesh_send` atomically advances the turn to the other participant. `mesh_wait` performs bounded long polling and returns session requests or unread messages. Clients should never create unbounded loops; the server caps wait time and session turns.
+
+For the DevTools flow, the browser normally initiates the session and therefore owns the first turn after the chat accepts. Right-click capture only stages data in the panel; it does not send a message by itself.
 
 ## Deployment boundary
 

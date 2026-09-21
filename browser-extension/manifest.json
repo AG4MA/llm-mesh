@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "LLM Mesh DevTools",
+  "version": "0.1.0",
+  "description": "Operate an LLM Mesh agent from DevTools and send page context from the right-click menu.",
+  "permissions": [
+    "contextMenus",
+    "identity",
+    "storage"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "devtools_page": "devtools.html",
+  "action": {
+    "default_title": "Open DevTools and select LLM Mesh"
+  }
+}

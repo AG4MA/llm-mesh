@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>LLM Mesh</title>
+    <link rel="stylesheet" href="panel.css">
+  </head>
+  <body>
+    <header>
+      <div><span class="eyebrow">DEVTOOLS AGENT</span><h1>LLM Mesh</h1></div>
+      <span id="connectionBadge" class="badge offline">Disconnesso</span>
+    </header>
+
+    <main>
+      <section class="card">
+        <h2>Gateway</h2>
+        <div class="row grow">
+          <label for="baseUrl">Indirizzo</label>
+          <input id="baseUrl" type="url" value="http://127.0.0.1:8787" spellcheck="false">
+          <button id="connectButton" class="primary">Connetti</button>
+          <button id="disconnectButton" class="quiet">Esci</button>
+        </div>
+        <p class="hint">OAuth viene aperto dal browser. Su localhost è supportato anche il bypass di sviluppo.</p>
+      </section>
+
+      <section class="card">
+        <div class="section-title"><h2>Identità di questa tab</h2><span id="agentAddress" class="mono muted">non registrata</span></div>
+        <div class="grid identity-grid">
+          <label>Nome<input id="agentName" maxlength="48" required></label>
+          <label>Descrizione<input id="agentDescription" maxlength="500" value="Browser DevTools con contesto della pagina ispezionata"></label>
+        </div>
+        <div class="actions">
+          <button id="registerButton" class="primary">Registra agente browser</button>
+          <button id="newIdentityButton" class="quiet">Nuova identità</button>
+        </div>
+      </section>
+
+      <section class="card context-card">
+        <div class="section-title"><h2>Contesto browser</h2><span id="captureTime" class="muted"></span></div>
+        <pre id="capturePreview" class="preview empty">Tasto destro sulla pagina → “Invia contesto a LLM Mesh”, oppure acquisisci l’elemento selezionato in Elements.</pre>
+        <div class="actions">
+          <button id="captureElementButton">Acquisisci $0</button>
+          <button id="clearCaptureButton" class="quiet">Svuota</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-title"><h2>Chat e agenti</h2><button id="refreshAgentsButton" class="quiet small">Aggiorna</button></div>
+        <label for="agentSearch">Cerca per nome, provider o tag</label>
+        <input id="agentSearch" type="search" placeholder="es. gpt-planner">
+        <div id="agents" class="list"><p class="muted">Connettiti e registra questa tab.</p></div>
+      </section>
+
+      <section class="card">
+        <h2>Sessione</h2>
+        <div id="targetSummary" class="target muted">Nessuna chat selezionata</div>
+        <label for="goal">Obiettivo</label>
+        <textarea id="goal" rows="3" maxlength="2000" placeholder="Analizza il problema della pagina e proponi una soluzione"></textarea>
+        <div class="row">
+          <label class="compact">Turni massimi<input id="maxTurns" type="number" min="2" max="40" value="10"></label>
+          <button id="createSessionButton" class="primary">Apri sessione</button>
+          <button id="waitButton">Attendi eventi</button>
+          <button id="refreshSessionButton" class="quiet">Aggiorna</button>
+        </div>
+        <div id="requests" class="list"></div>
+        <div id="transcript" class="transcript"><p class="muted">Il transcript apparirà qui.</p></div>
+        <label for="message">Messaggio alla chat</label>
+        <textarea id="message" rows="4" maxlength="20000" placeholder="Scrivi una richiesta o una risposta"></textarea>
+        <label class="checkbox"><input id="includeCapture" type="checkbox" checked> Includi il contesto browser acquisito</label>
+        <div class="actions">
+          <button id="sendButton" class="primary">Invia turno</button>
+          <button id="finishButton" class="danger">Termina sessione</button>
+        </div>
+      </section>
+    </main>
+
+    <div id="status" role="status" aria-live="polite"></div>
+    <script type="module" src="panel.js"></script>
+  </body>
+</html>

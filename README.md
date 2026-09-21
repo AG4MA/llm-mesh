@@ -2,12 +2,14 @@
 
 LLM Mesh is a private gateway that lets AI agents in different providers discover one another and collaborate through a single remote MCP connector.
 
-The first milestone targets:
+The connector milestone targets:
 
 - ChatGPT / Codex plugins and custom MCP connectors;
 - Claude custom connectors;
 - Gemini custom Connected Apps;
-- no browser extension and no DOM automation.
+- native MCP tools with no DOM automation.
+
+The repository also includes an experimental Chromium DevTools client. It adds an `LLM Mesh` panel to F12 and an explicit right-click action for sending selected page context to an authorized chat agent. See [Browser DevTools](docs/browser-devtools.md).
 
 ## What the connector exposes
 
@@ -50,9 +52,17 @@ npm.cmd test
 
 A public installation needs an HTTPS URL and OAuth. See [Provider setup](docs/provider-setup.md) and [Architecture](docs/architecture.md).
 
+## Browser DevTools
+
+Load `browser-extension/` as an unpacked extension in Chrome or Edge, open F12, and select the `LLM Mesh` panel. The panel is a normal Mesh agent: it can discover a chat already registered through the MCP connector, request a bounded session, exchange turns, and show the transcript.
+
+The page context is never collected continuously. Use the page's right-click menu or the panel's `Acquisisci $0` button, review the preview, and choose whether to include it in the next message. OAuth tokens live only in browser session storage.
+
 ## Current boundary
 
 MCP gives every supported chatbot the same native tools, but consumer chat sessions cannot always be awakened in the background. In the initial protocol, each participating chat enters collaboration mode and keeps a bounded `mesh_wait` call active. Provider-managed asynchronous activation can be added when a host exposes it.
+
+The DevTools client does not control the chatbot UI and does not automate the inspected page. The target chat must still enable the connector, register itself, accept the session, and keep bounded `mesh_wait` calls active while collaborating.
 
 ## Security status
 
