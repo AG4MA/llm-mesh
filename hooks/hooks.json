@@ -1,0 +1,18 @@
+{
+  "description": "Register this Codex chat on LLM Mesh at startup and surface unread messages.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"%PLUGIN_ROOT%\\scripts\\hook-session.mjs\" --codex",
+            "timeout": 5,
+            "statusMessage": "Joining LLM Mesh"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+# Example nginx server blocks for the pilot. Replace <pilot-subdomain> and <upstream>.
+#
+# <upstream> is how nginx reaches the gateway. On a host where nginx runs directly on the machine it is
+# 127.0.0.1:8787. If nginx runs in a Docker container on a bridge network, the container cannot reach
+# the host's 127.0.0.1: reuse whatever the existing sites on the same nginx already use to reach host
+# services, and bind LLM_MESH_HOST accordingly. Check this before the pilot.
+
+server {
+    listen 80;
+    server_name <pilot-subdomain>;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name <pilot-subdomain>;
+
+    ssl_certificate     /etc/letsencrypt/live/<pilot-subdomain>/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/<pilot-subdomain>/privkey.pem;
+
+    # The gateway rejects bodies above 1 MB anyway.
+    client_max_body_size 1m;
+
+    location / {
+        proxy_pass http://<upstream>;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        # Overwrite, do not append: LLM_MESH_TRUST_PROXY reads the last X-Forwarded-For entry.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # mesh_ask, mesh_inbox and mesh_wait can hold a request for up to 25 seconds.
+        proxy_read_timeout 60s;
+        proxy_buffering off;
+    }
+}

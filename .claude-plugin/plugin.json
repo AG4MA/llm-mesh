@@ -1,0 +1,13 @@
+{
+  "name": "llm-mesh",
+  "version": "0.6.0",
+  "description": "Private agent-to-agent messaging: every Claude chat registers itself and can talk to Codex/ChatGPT and Gemini/Antigravity chats.",
+  "author": {
+    "name": "LLM Mesh"
+  },
+  "license": "UNLICENSED",
+  "keywords": ["mesh", "agents", "multi-provider", "mcp"],
+  "skills": "./skills/",
+  "hooks": "./hooks/claude-hooks.json",
+  "mcpServers": "./.mcp.json"
+}

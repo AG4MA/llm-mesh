@@ -1,0 +1,27 @@
+{
+  "description": "Register this Claude chat on LLM Mesh and surface unread messages.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-session.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook-inbox.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

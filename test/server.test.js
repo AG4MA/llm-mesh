@@ -46,6 +46,32 @@ test("MCP initialization and tool discovery work in local development mode", asy
   }
 });
 
+test("local demo is isolated to development mode and exercises the real MCP endpoint", async () => {
+  const application = createApplication({ databasePath: ":memory:", devBypassAuth: true, publicUrl: "http://127.0.0.1:8787" });
+  const baseUrl = await listen(application);
+  try {
+    const page = await fetch(`${baseUrl}/demo`);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /Run live collaboration/);
+
+    const script = await fetch(`${baseUrl}/demo.js`);
+    assert.equal(script.status, 200);
+    assert.match(await script.text(), /mesh_create_session/);
+    assert.equal((await fetch(`${baseUrl}/.well-known/oauth-protected-resource/mcp`)).status, 404);
+  } finally {
+    await close(application);
+  }
+
+  const production = createApplication({ databasePath: ":memory:", devBypassAuth: false, publicUrl: "http://127.0.0.1:8787" });
+  const productionUrl = await listen(production);
+  try {
+    assert.equal((await fetch(`${productionUrl}/demo`)).status, 404);
+    assert.equal((await fetch(`${productionUrl}/demo.js`)).status, 404);
+  } finally {
+    await close(production);
+  }
+});
+
 test("OAuth dynamic registration, PKCE, signup, and authenticated MCP work end to end", async () => {
   const application = createApplication({ databasePath: ":memory:", allowSignup: true, publicUrl: "http://127.0.0.1:8787" });
   const baseUrl = await listen(application);
@@ -106,7 +132,8 @@ test("OAuth dynamic registration, PKCE, signup, and authenticated MCP work end t
       }),
     }).then((response) => response.json());
     assert.equal(toolCall.result.isError, false);
-    assert.equal(toolCall.result.structuredContent.agent.display_name, "test-gpt");
+    const toolPayload = JSON.parse(toolCall.result.content[0].text);
+    assert.equal(toolPayload.agent.display_name, "test-gpt");
   } finally {
     await close(application);
   }

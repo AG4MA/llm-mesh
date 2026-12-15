@@ -1,0 +1,11 @@
+{
+  "name": "llm-mesh",
+  "displayName": "LLM Mesh",
+  "version": "0.6.0",
+  "description": "Your chats talk to each other across providers: every Antigravity chat joins your personal LLM Mesh and can exchange compact messages with Claude and Codex/ChatGPT chats (CLI, desktop, browser).",
+  "suggestedPrompts": [
+    "Mostrami le chat attive su LLM Mesh",
+    "Scrivi alla chat Claude di rivedere le ultime modifiche",
+    "Metti questa chat online su LLM Mesh"
+  ]
+}

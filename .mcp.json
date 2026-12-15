@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "llm-mesh": {
-      "url": "http://127.0.0.1:8787/mcp"
+      "url": "http://127.0.0.1:8787/mcp/slim"
     }
   }
 }

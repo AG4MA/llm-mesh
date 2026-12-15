@@ -1,5 +1,6 @@
 import { pkceChallenge, safeEqual, hashToken } from "./security.js";
 import { escapeHtml, readForm, readJson, redirect, sendHtml, sendJson } from "./http.js";
+import { RateLimiter } from "./ratelimit.js";
 
 const ALLOWED_SCOPES = new Set(["mesh:read", "mesh:write"]);
 
@@ -73,10 +74,35 @@ function parseBasicAuthorization(request) {
   }
 }
 
+export function sendRateLimitedPage(response, retryAfterSeconds) {
+  return sendHtml(
+    response,
+    429,
+    page("Too many attempts", `<h1>Too many attempts</h1><p class="error">Wait ${retryAfterSeconds} seconds and try again.</p>`),
+    { "retry-after": String(retryAfterSeconds) },
+  );
+}
+
+// Chromium enforces form-action on the redirect that follows a form POST, so the page must allow
+// the (already validated) connector callback origin or the browser silently blocks the return trip.
+function authorizeCsp(redirectUri) {
+  let target = "";
+  try {
+    const parsed = new URL(redirectUri);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") target = ` ${parsed.origin}`;
+  } catch {
+    // Keep strict 'self' if redirect_uri cannot be parsed.
+  }
+  return {
+    "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; form-action 'self'${target}; base-uri 'none'; frame-ancestors 'none'`,
+  };
+}
+
 export class OAuthService {
   constructor(repository, config) {
     this.repository = repository;
     this.config = config;
+    this.loginFailures = new RateLimiter(config.rateLimits.loginFailuresPerEmail);
   }
 
   metadata() {
@@ -85,6 +111,8 @@ export class OAuthService {
       authorization_endpoint: `${this.config.publicUrl}/oauth/authorize`,
       token_endpoint: `${this.config.publicUrl}/oauth/token`,
       registration_endpoint: `${this.config.publicUrl}/oauth/register`,
+      revocation_endpoint: `${this.config.publicUrl}/oauth/revoke`,
+      revocation_endpoint_auth_methods_supported: ["none", "client_secret_post", "client_secret_basic"],
       response_types_supported: ["code"],
       grant_types_supported: ["authorization_code", "refresh_token"],
       token_endpoint_auth_methods_supported: ["none", "client_secret_post", "client_secret_basic"],
@@ -93,13 +121,21 @@ export class OAuthService {
     };
   }
 
-  protectedResourceMetadata() {
+  protectedResourceMetadata(resourcePath = "/mcp") {
     return {
-      resource: `${this.config.publicUrl}/mcp`,
+      resource: `${this.config.publicUrl}${resourcePath}`,
       authorization_servers: [this.config.publicUrl],
       bearer_methods_supported: ["header"],
       scopes_supported: [...ALLOWED_SCOPES],
     };
+  }
+
+  // LLM_MESH_ALLOWED_REDIRECT_URIS ties an installation to its provider's connector callback.
+  // Entries ending in "*" are prefixes; an empty list accepts every valid redirect URI.
+  redirectAllowed(uri) {
+    const rules = this.config.allowedRedirectUris;
+    if (rules.length === 0) return true;
+    return rules.some((rule) => (rule.endsWith("*") ? String(uri).startsWith(rule.slice(0, -1)) : uri === rule));
   }
 
   validateAuthorizationParams(params) {
@@ -107,6 +143,7 @@ export class OAuthService {
     if (!client) throw new Error("Unknown OAuth client");
     if (params.response_type !== "code") throw new Error("Only response_type=code is supported");
     if (!client.redirectUris.includes(params.redirect_uri)) throw new Error("redirect_uri is not registered");
+    if (!this.redirectAllowed(params.redirect_uri)) throw new Error("This installation does not accept this connector");
     if (params.code_challenge_method !== "S256" || !params.code_challenge) throw new Error("PKCE with S256 is required");
     params.scope = normalizeScope(params.scope);
     return client;
@@ -133,6 +170,9 @@ export class OAuthService {
     if (!Array.isArray(redirectUris) || redirectUris.length === 0 || redirectUris.some((uri) => !validRedirectUri(uri))) {
       return sendJson(response, 400, { error: "invalid_client_metadata", error_description: "Valid HTTPS or loopback redirect_uris are required" });
     }
+    if (redirectUris.some((uri) => !this.redirectAllowed(uri))) {
+      return sendJson(response, 400, { error: "invalid_redirect_uri", error_description: "This installation accepts connectors only from its configured provider" });
+    }
     const method = body.token_endpoint_auth_method ?? "none";
     if (!["none", "client_secret_post", "client_secret_basic"].includes(method)) {
       return sendJson(response, 400, { error: "invalid_client_metadata", error_description: "Unsupported token_endpoint_auth_method" });
@@ -158,7 +198,7 @@ export class OAuthService {
     const params = Object.fromEntries(url.searchParams);
     try {
       const client = this.validateAuthorizationParams(params);
-      return sendHtml(response, 200, renderAuthorization(client, params, { allowSignup: this.config.allowSignup }));
+      return sendHtml(response, 200, renderAuthorization(client, params, { allowSignup: this.config.allowSignup }), authorizeCsp(params.redirect_uri));
     } catch (error) {
       return sendHtml(response, 400, page("Invalid authorization request", `<h1>Invalid request</h1><p class="error">${escapeHtml(error.message)}</p>`));
     }
@@ -173,13 +213,21 @@ export class OAuthService {
         if (!this.config.allowSignup) throw new Error("Account creation is disabled");
         user = this.repository.createUser(form.email, form.password);
       } else {
+        // Repeated failures lock the email for the window, even if the next password is correct.
+        const emailKey = String(form.email ?? "").trim().toLowerCase();
+        const locked = this.loginFailures.check(emailKey);
+        if (!locked.allowed) return sendRateLimitedPage(response, locked.retryAfterSeconds);
         user = this.repository.authenticateUser(form.email, form.password);
-        if (!user) throw new Error("Invalid email or password");
+        if (!user) {
+          this.loginFailures.consume(emailKey);
+          throw new Error("Invalid email or password");
+        }
+        this.loginFailures.reset(emailKey);
       }
       return redirect(response, this.completeAuthorization(form, user));
     } catch (error) {
       const client = this.repository.getOAuthClient(form.client_id) ?? { client_name: "MCP client" };
-      return sendHtml(response, 400, renderAuthorization(client, form, { allowSignup: this.config.allowSignup, error: error.message }));
+      return sendHtml(response, 400, renderAuthorization(client, form, { allowSignup: this.config.allowSignup, error: error.message }), authorizeCsp(form.redirect_uri));
     }
   }
 
@@ -216,6 +264,16 @@ export class OAuthService {
     }
 
     return sendJson(response, 400, { error: "unsupported_grant_type" });
+  }
+
+  // RFC 7009 token revocation. The response is 200 even for unknown tokens, so it reveals nothing.
+  async handleRevoke(request, response) {
+    const form = await readForm(request);
+    const client = this.validateClient(request, form);
+    if (!client) return sendJson(response, 401, { error: "invalid_client" });
+    if (!form.token) return sendJson(response, 400, { error: "invalid_request", error_description: "token is required" });
+    this.repository.revokeToken(form.token, client.client_id);
+    return sendJson(response, 200, {});
   }
 
   sendTokenPair(response, pair) {

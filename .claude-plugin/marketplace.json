@@ -1,0 +1,19 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "llm-mesh",
+  "description": "LLM Mesh: let your chats talk to each other across providers.",
+  "owner": {
+    "name": "LLM Mesh"
+  },
+  "plugins": [
+    {
+      "name": "llm-mesh",
+      "description": "Private agent-to-agent messaging: every Claude chat registers itself and can talk to Codex/ChatGPT and Gemini/Antigravity chats.",
+      "author": {
+        "name": "LLM Mesh"
+      },
+      "category": "productivity",
+      "source": "./"
+    }
+  ]
+}

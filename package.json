@@ -12,6 +12,11 @@
     "start": "node --env-file-if-exists=.env src/server.js",
     "dev": "node --env-file-if-exists=.env --watch src/server.js",
     "create-user": "node --env-file-if-exists=.env scripts/create-user.js",
+    "revoke-tokens": "node --env-file-if-exists=.env scripts/revoke-tokens.js",
+    "team": "node --env-file-if-exists=.env scripts/team.js",
+    "backup": "node --env-file-if-exists=.env scripts/backup.js",
+    "pilot-rehearsal": "node scripts/pilot-rehearsal.js",
+    "package-shops": "node scripts/package-shops.mjs",
     "test": "node --test"
   }
 }

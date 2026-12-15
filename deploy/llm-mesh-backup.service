@@ -1,0 +1,23 @@
+[Unit]
+Description=LLM Mesh database backup
+Documentation=https://github.com/AG4MA/llm-mesh
+
+[Service]
+Type=oneshot
+User=llm-mesh
+Group=llm-mesh
+WorkingDirectory=/opt/llm-mesh
+EnvironmentFile=/etc/llm-mesh/llm-mesh.env
+# Writes /var/lib/llm-mesh/backups/mesh-<timestamp>.db while the gateway keeps running.
+ExecStart=/opt/node-v22.23.2-linux-x64/bin/node /opt/llm-mesh/scripts/backup.js
+# Keep two weeks of daily copies.
+ExecStartPost=/usr/bin/find /var/lib/llm-mesh/backups -name mesh-*.db -mtime +14 -delete
+UMask=0077
+
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/llm-mesh
+CapabilityBoundingSet=

@@ -4,7 +4,7 @@ The experimental Chromium extension turns each inspected browser tab into an LLM
 
 ## Install for development
 
-1. Start LLM Mesh locally. For a quick local-only run, set `LLM_MESH_DEV_BYPASS_AUTH=true`; for the real sign-in path, keep it false and create a user with `npm run create-user -- you@example.com`.
+1. Start LLM Mesh locally. For a quick local-only run, set `LLM_MESH_DEV_BYPASS_AUTH=true`; for the real sign-in path, keep it false and create a user with `npm run create-user -- you@example.com`. If the panel receives `403 forbidden_origin`, add the extension origin shown in `chrome://extensions` (`chrome-extension://<id>`) to `LLM_MESH_ALLOWED_ORIGINS`.
 2. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge.
 3. Enable Developer mode, choose **Load unpacked**, and select the repository's `browser-extension` directory.
 4. Open a page, open F12, and select the **LLM Mesh** panel.

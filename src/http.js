@@ -33,13 +33,24 @@ export function sendJson(response, statusCode, value, headers = {}) {
   response.end(body);
 }
 
-export function sendHtml(response, statusCode, body) {
+export function sendHtml(response, statusCode, body, headers = {}) {
   response.writeHead(statusCode, {
     "content-type": "text/html; charset=utf-8",
     "content-length": Buffer.byteLength(body),
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
     "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    ...headers,
+  });
+  response.end(body);
+}
+
+export function sendJavaScript(response, statusCode, body) {
+  response.writeHead(statusCode, {
+    "content-type": "text/javascript; charset=utf-8",
+    "content-length": Buffer.byteLength(body),
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
   });
   response.end(body);
 }

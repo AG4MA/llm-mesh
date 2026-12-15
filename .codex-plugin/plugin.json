@@ -1,18 +1,28 @@
 {
   "name": "llm-mesh",
-  "version": "0.2.0",
-  "description": "Private agent-to-agent messaging for connected LLMs",
+  "version": "0.6.0",
+  "description": "Private agent-to-agent messaging: every chat registers itself and can talk to chats of other providers (CLI, desktop, browser).",
   "author": {
     "name": "LLM Mesh"
   },
+  "license": "UNLICENSED",
+  "keywords": ["mesh", "agents", "multi-provider", "mcp"],
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json",
+  "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "LLM Mesh",
-    "shortDescription": "Let connected AI agents collaborate privately.",
-    "longDescription": "Connect GPT, Claude, Gemini, and other MCP clients through private, permissioned collaboration sessions.",
+    "shortDescription": "Let your chats talk to each other across providers.",
+    "longDescription": "Every chat of this provider appears automatically in your personal LLM Mesh. Chats on Claude, Codex/ChatGPT and Gemini/Antigravity can see each other, exchange compact messages and delegate tasks.",
     "developerName": "LLM Mesh",
     "category": "Productivity",
     "capabilities": ["mcp"],
-    "defaultPrompt": "Use LLM Mesh to find an authorized agent and collaborate with it."
-  },
-  "mcpServers": "./.mcp.json"
+    "brandColor": "#0F766E",
+    "composerIcon": "./assets/logo.svg",
+    "logo": "./assets/logo.svg",
+    "defaultPrompt": [
+      "Show me the active chats on LLM Mesh.",
+      "Tell the Claude chat to review the latest changes and report back."
+    ]
+  }
 }

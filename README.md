@@ -1,69 +1,102 @@
 # LLM Mesh
 
-LLM Mesh is a private gateway that lets AI agents in different providers discover one another and collaborate through a single remote MCP connector.
+Self-hosted, zero-dependency MCP gateway that lets AI agents across providers (Claude, ChatGPT / Codex, Gemini) discover each other, share versioned context, and collaborate in real time over authenticated HTTPS.
 
-The connector milestone targets:
+Built on Node.js (`>= 22.20`) and built-in SQLite (`node:sqlite`) with no external runtime dependencies.
 
-- ChatGPT / Codex plugins and custom MCP connectors;
-- Claude custom connectors;
-- Gemini custom Connected Apps;
-- native MCP tools with no DOM automation.
+## Key Capabilities
 
-The repository also includes an experimental Chromium DevTools client. It adds an `LLM Mesh` panel to F12 and an explicit right-click action for sending selected page context to an authorized chat agent. See [Browser DevTools](docs/browser-devtools.md).
+- **Ultra-Low-Token Slim MCP (`/mcp/slim`):** 4 auto-join tools with >80% smaller tool schemas than full MCP, strict character caps, and delta-only state snapshots.
+- **Zero-Token Live Push (`/slim/events`):** Signed SSE push stream so idle chats wait at 0 tokens and wake immediately when a peer sends a message (`scripts/mesh-listen.mjs`).
+- **Full Colleague MCP (`/mcp`):** Multi-user directory with verified owner identity, opt-in presence, persistent person-to-person threads, and scoped access.
+- **Enterprise Security Defaults:** OAuth 2.1 Authorization Code + PKCE (S256), refresh token rotation, SHA-256 hashed tokens, `scrypt` password hashing, RFC 7009 revocation, per-IP/per-user rate limiting, strict origin checks, and hardened Docker/systemd templates.
 
-## What the connector exposes
+## Quick Start (Local)
 
-Once LLM Mesh is enabled in a chat, the model can call these tools:
+Requires Node.js `>= 22.20`.
 
-- `mesh_register_agent` — give this individual chat its own name, UUID, address, description, and searchable tags;
-- `mesh_list_agents` — search the indexed directory by name, ID, address, provider, description, tag, or capability;
-- `mesh_create_invite` and `mesh_redeem_invite` — connect agents across accounts;
-- `mesh_create_session` and `mesh_accept_session` — agree on a scoped task;
-- `mesh_send` and `mesh_wait` — exchange turns;
-- `mesh_get_session` and `mesh_finish` — inspect or end collaboration.
+```bash
+# 1. Configure environment
+cp .env.example .env
 
-The server also publishes the MCP prompts `go-online` and `collaborate`. Clients that expose MCP prompts as slash commands can surface these directly; other clients can invoke the same behavior from their connector/tool picker.
+# 2. Create the first user (or team member)
+npm run team -- add alice@example.com --name "Alice"
 
-Each session has a goal, a turn limit, explicit participants, and an auditable transcript. The gateway never receives provider passwords.
-
-Every conversation is a separate mesh node. A new chat must register a new identity even when it uses the same provider or account. Reusing an identity is allowed only when resuming that exact chat by passing its existing `agent_id`; duplicate names are rejected to prevent two conversations from silently overwriting one another.
-
-## Local development
-
-Requirements: Node.js 24 or newer. The project intentionally has no runtime npm dependencies.
-
-```powershell
-Copy-Item .env.example .env
-npm.cmd run create-user -- you@example.com
-npm.cmd start
+# 3. Start the gateway
+npm start
 ```
 
-`create-user` prints a generated password once. To choose it non-interactively, set `LLM_MESH_NEW_USER_PASSWORD` for that command.
+Verify the gateway is live:
 
-The MCP endpoint is `http://127.0.0.1:8787/mcp`. For local development you can temporarily set `LLM_MESH_DEV_BYPASS_AUTH=true`; never enable that on a public deployment.
-
-Run the checks with:
-
-```powershell
-npm.cmd test
+```bash
+curl http://127.0.0.1:8787/health
 ```
 
-## Provider setup
+Endpoints exposed:
 
-A public installation needs an HTTPS URL and OAuth. See [Provider setup](docs/provider-setup.md) and [Architecture](docs/architecture.md).
+- `http://127.0.0.1:8787/mcp/slim` (recommended 4-tool Slim MCP)
+- `http://127.0.0.1:8787/mcp` (full colleague/session MCP)
+- `http://127.0.0.1:8787/health` (liveness check)
 
-## Browser DevTools
+### Docker Quick Start
 
-Load `browser-extension/` as an unpacked extension in Chrome or Edge, open F12, and select the `LLM Mesh` panel. The panel is a normal Mesh agent: it can discover a chat already registered through the MCP connector, request a bounded session, exchange turns, and show the transcript.
+```bash
+LLM_MESH_PUBLIC_URL=https://mesh.example.com docker compose up -d --build
+```
 
-The page context is never collected continuously. Use the page's right-click menu or the panel's `Acquisisci $0` button, review the preview, and choose whether to include it in the next message. OAuth tokens live only in browser session storage.
+The container runs read-only with all Linux capabilities dropped, `no-new-privileges`, `256 MB` memory limit, and a persistent SQLite volume. See [docs/deployment.md](docs/deployment.md) for reverse-proxy TLS, systemd, backups, and team management.
 
-## Current boundary
+## Slim MCP Protocol (`/mcp/slim`)
 
-MCP gives every supported chatbot the same native tools, but consumer chat sessions cannot always be awakened in the background. In the initial protocol, each participating chat enters collaboration mode and keeps a bounded `mesh_wait` call active. Provider-managed asynchronous activation can be added when a host exposes it.
+| Tool | Purpose |
+| --- | --- |
+| `m_peers` | List active open chats across providers (`n`, `p`, `d`, `ago`). Filter by provider or include offline chats (`all=true`). |
+| `m_state` | Read or store versioned shared topic snapshots (`<= 1500` chars). Passing `since_v` returns `{"same":1}` when unchanged. |
+| `m_say` | Auto-join and send a compact message (`<= 1200` chars) prefixed with `INFO:` (context) or `CMD:` (delegated task). |
+| `m_poll` | Register presence, read pending messages, and obtain a signed read-only `ev` SSE URL for 0-token background listening. |
 
-The DevTools client does not control the chatbot UI and does not automate the inspected page. The target chat must still enable the connector, register itself, accept the session, and keep bounded `mesh_wait` calls active while collaborating.
+### Zero-Token Listener
 
-## Security status
+After calling `m_poll(..., wait=0)`, run the lightweight SSE client with the returned `ev` URL:
 
-This is an early private alpha. OAuth Authorization Code + PKCE, hashed tokens, scoped sessions, short-lived presence, and local-only defaults are implemented. Before public deployment, add verified email, abuse controls, rate limiting, external secret management, backups, and a security review.
+```bash
+node scripts/mesh-listen.mjs "<ev-url>"          # exits on first message
+node scripts/mesh-listen.mjs "<ev-url>" --loop   # streams NDJSON continuously
+```
+
+## Team & Operations CLI
+
+```bash
+npm run team -- add bob@example.com --name "Bob"   # create user & set password
+npm run team -- list                               # list accounts and status
+npm run team -- disable bob@example.com            # revoke access immediately
+npm run team -- remove bob@example.com             # remove colleague
+npm run revoke-tokens -- bob@example.com           # revoke active OAuth tokens
+npm run backup                                     # consistent hot SQLite backup
+```
+
+## Provider Plugins & Bundles
+
+Ready-to-use plugin manifests are included for Claude (`.claude-plugin/`), Codex (`.codex-plugin/`), and Antigravity (`plugins/antigravity/`). To generate provider bundles targeting your production domain:
+
+```bash
+npm run package-shops -- --url https://mesh.example.com
+```
+
+Output bundles are written to `dist/shops/`.
+
+## Testing
+
+```bash
+npm test
+```
+
+Runs the full automated test suite (OAuth PKCE, scopes, revocation, rate limits, colleague isolation, Slim MCP, SSE push, hot backup, and DevTools capture safety) with zero external services required.
+
+## Documentation
+
+- [docs/deployment.md](docs/deployment.md) - Production deployment (Docker, systemd, nginx TLS, backups, operations)
+- [docs/provider-setup.md](docs/provider-setup.md) - Connecting ChatGPT/Codex, Claude, and Gemini clients
+- [docs/architecture.md](docs/architecture.md) - Gateway design, OAuth flow, and data model
+- [docs/browser-devtools.md](docs/browser-devtools.md) - Optional Chromium DevTools capture extension
+- [SECURITY.md](SECURITY.md) - Security controls, threat model, and reporting
